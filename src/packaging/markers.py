@@ -10,7 +10,7 @@ import os
 import platform
 import sys
 from collections.abc import Set as AbstractSet
-from typing import TYPE_CHECKING, Callable, Literal, TypedDict, Union, cast
+from typing import TYPE_CHECKING, Callable, Literal, Sequence, TypedDict, Union, cast
 
 from ._parser import MarkerAtom, MarkerList, Op, Value, Variable
 from ._parser import parse_marker as _parse_marker
@@ -258,6 +258,21 @@ def _eval_op(lhs: str, op: Op, rhs: str | AbstractSet[str], *, key: str) -> bool
     return oper(lhs, rhs)
 
 
+def _canonicalize_variant_metadata(vmeta: str, key: str) -> str:
+    vsplit = vmeta.split("::")
+    expected_splits = {
+        "variant_namespaces": 1,
+        "variant_features": 2,
+        "variant_properties": 3,
+    }[key]
+    if len(vsplit) != expected_splits:
+        raise ValueError(
+            f"Invalid {key}={vmeta!r}: expected {expected_splits} components "
+            "separated by ::"
+        )
+    return "::".join(x.strip() for x in vsplit)
+
+
 def _normalize(
     lhs: str, rhs: str | AbstractSet[str], key: str
 ) -> tuple[str, str | AbstractSet[str]]:
@@ -274,6 +289,13 @@ def _normalize(
             return (canonicalize_name(lhs), canonicalize_name(rhs))
         else:
             return (canonicalize_name(lhs), {canonicalize_name(v) for v in rhs})
+
+    if key.startswith("variant_"):
+        assert isinstance(rhs, Sequence), "extra value must be a sequence"
+        return (
+            _canonicalize_variant_metadata(lhs, key),
+            {_canonicalize_variant_metadata(v, key) for v in rhs},
+        )
 
     # other environment markers don't have such standards
     return lhs, rhs
@@ -539,6 +561,9 @@ class Marker:
             }
         elif context == "metadata":
             current_environment["extra"] = ""
+            current_environment["variant_namespaces"] = frozenset()
+            current_environment["variant_features"] = frozenset()
+            current_environment["variant_properties"] = frozenset()
 
         if environment is not None:
             current_environment |= environment
