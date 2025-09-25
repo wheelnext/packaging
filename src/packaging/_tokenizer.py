@@ -75,7 +75,7 @@ DEFAULT_RULES: dict[str, re.Pattern[str]] = {
                 |implementation_(name|version)
                 |extras?
                 |dependency_groups
-                |variant_(namespaces|features|properties)
+                |variant_(label|namespaces|features|properties)
             )\b
         """,
         re.VERBOSE,

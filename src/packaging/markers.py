@@ -290,7 +290,9 @@ def _normalize(
         else:
             return (canonicalize_name(lhs), {canonicalize_name(v) for v in rhs})
 
-    if key.startswith("variant_"):
+    if key in (
+        "variant_namespaces", "variant_features", "variant_properties"
+    ):
         assert isinstance(rhs, Sequence), "extra value must be a sequence"
         return (
             _canonicalize_variant_metadata(lhs, key),
@@ -561,6 +563,7 @@ class Marker:
             }
         elif context == "metadata":
             current_environment["extra"] = ""
+            current_environment["variant_label"] = ""
             current_environment["variant_namespaces"] = frozenset()
             current_environment["variant_features"] = frozenset()
             current_environment["variant_properties"] = frozenset()
