@@ -290,9 +290,7 @@ def _normalize(
         else:
             return (canonicalize_name(lhs), {canonicalize_name(v) for v in rhs})
 
-    if key in (
-        "variant_namespaces", "variant_features", "variant_properties"
-    ):
+    if key in ("variant_namespaces", "variant_features", "variant_properties"):
         assert isinstance(rhs, Sequence), "extra value must be a sequence"
         return (
             _canonicalize_variant_metadata(lhs, key),
