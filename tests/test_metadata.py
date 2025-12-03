@@ -329,6 +329,47 @@ class TestMetadata:
                 "Project-URL: A, B\nProject-URL: A, C", validate=True
             )
 
+    def test_from_json(self) -> None:
+        metadata_version = "2.5"
+        meta = metadata.Metadata.from_json(
+            f'{{"metadata_version": "{metadata_version}"}}', validate=False
+        )
+
+        assert meta.metadata_version == metadata_version
+        assert meta.import_names is None
+
+    def test_from_json_empty_import_name(self) -> None:
+        meta = metadata.Metadata.from_json(
+            '{"metadata_version": "2.5", "import_name": []}', validate=False
+        )
+        assert meta.import_names == []
+
+    def test_from_json_unparsed(self) -> None:
+        with pytest.raises(ExceptionGroup) as exc_info:
+            metadata.Metadata.from_json('{"hello": "PyPA"}')
+
+        assert len(exc_info.value.exceptions) == 1
+        assert isinstance(exc_info.value.exceptions[0], metadata.InvalidMetadata)
+
+    def test_from_json_invalid_type(self) -> None:
+        with pytest.raises(ExceptionGroup) as exc_info:
+            # Invalid type for import_name.
+            metadata.Metadata.from_json('{"metadata_version": "2.5", "import_name": "packaging"}', validate=True)
+
+        assert len(exc_info.value.exceptions) == 1
+        assert isinstance(exc_info.value.exceptions[0], metadata.InvalidMetadata)
+
+    def test_from_json_validate(self) -> None:
+        with pytest.raises(ExceptionGroup):
+            # Lacking all required fields.
+            metadata.Metadata.from_json('{"name": "packaging"}', validate=True)
+
+    def test_from_json_unparsed_valid_field_name(self) -> None:
+        with pytest.raises(ExceptionGroup):
+            metadata.Metadata.from_json(
+                '{"project_url": {"A": "B", "A": "C"}}', validate=True
+            )
+
     def test_required_fields(self) -> None:
         meta = metadata.Metadata.from_raw(_RAW_EXAMPLE)
 

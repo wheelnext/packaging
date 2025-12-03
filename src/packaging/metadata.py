@@ -5,6 +5,7 @@ import email.header
 import email.message
 import email.parser
 import email.policy
+import json
 import keyword
 import pathlib
 import sys
@@ -295,6 +296,8 @@ _EMAIL_TO_RAW_MAPPING = {
 }
 _RAW_TO_EMAIL_MAPPING = {raw: email for email, raw in _EMAIL_TO_RAW_MAPPING.items()}
 
+_JSON_TO_RAW_MAPPING = {email.replace('-', '_'): raw for email, raw in _EMAIL_TO_RAW_MAPPING.items()}
+_RAW_TO_JSON_MAPPING = {raw: json for json, raw in _JSON_TO_RAW_MAPPING.items()}
 
 # This class is for writing RFC822 messages
 class RFC822Policy(email.policy.EmailPolicy):
@@ -515,6 +518,44 @@ def parse_email(data: bytes | str) -> tuple[RawMetadata, dict[str, list[str]]]:
     # names.
     return cast("RawMetadata", raw), unparsed
 
+
+def parse_json(data: bytes | str) -> tuple[RawMetadata, dict[str, list[str]]]:
+    """Parse a distribution's metadata stored as JSON (e.g. from ``METADATA.json``).
+
+    This function returns a two-item tuple of dicts. The first dict is of
+    recognized fields from the core metadata specification. Fields that can be
+    parsed and translated into Python's built-in types are converted
+    appropriately. All other fields are left as-is. Fields that are allowed to
+    appear multiple times are stored as lists.
+
+    The second dict contains all other fields from the metadata. This includes
+    any unrecognized fields. It also includes any fields which are expected to
+    be parsed into a built-in type but were not formatted appropriately. Finally,
+    any fields that are expected to appear only once but are repeated are
+    included in this dict.
+    """
+    raw: dict[str, str | list[str] | dict[str, str]] = {}
+    unparsed: dict[str, list[str]] = {}
+
+    parsed = json.loads(data)
+
+    # The JSON format metadata is pretty muchidentical to the RawMetadata
+    # format. We just need to verify that the 
+    for key, value in parsed.items():
+        raw_name = _JSON_TO_RAW_MAPPING.get(key)
+        if raw_name is None:
+            unparsed[key] = value
+            continue
+        if raw_name in _STRING_FIELDS and isinstance(value, str):
+            raw[raw_name] = value
+        elif raw_name in _LIST_FIELDS and isinstance(value, list):
+            raw[raw_name] = value
+        elif raw_name in _DICT_FIELDS and isinstance(value, dict):
+            raw[raw_name] = value
+        else:
+            unparsed[raw_name] = value
+
+    return cast("RawMetadata", raw), unparsed
 
 _NOT_FOUND = object()
 
@@ -848,6 +889,27 @@ class Metadata:
                 else:
                     message = f"unrecognized field: {unparsed_key!r}"
                 exceptions.append(InvalidMetadata(unparsed_key, message))
+
+            if exceptions:
+                raise ExceptionGroup("unparsed", exceptions)
+
+        try:
+            return cls.from_raw(raw, validate=validate)
+        except ExceptionGroup as exc_group:
+            raise ExceptionGroup(
+                "invalid or unparsed metadata", exc_group.exceptions
+            ) from None
+
+    @classmethod
+    def from_json(cls, data: bytes | str, *, validate: bool = True) -> Metadata:
+        raw, unparsed = parse_json(data)
+        if validate:
+            exceptions: list[Exception] = []
+            for unparsed_key in unparsed:
+                if unparsed_key in _JSON_TO_RAW_MAPPING.values():
+                    exceptions.append(InvalidMetadata(unparsed_key, f"{unparsed_key!r} has invalid data"))
+                else:
+                    exceptions.append(InvalidMetadata(unparsed_key, f"unrecognized field: {unparsed_key!r}"))
 
             if exceptions:
                 raise ExceptionGroup("unparsed", exceptions)
