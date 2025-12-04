@@ -296,8 +296,11 @@ _EMAIL_TO_RAW_MAPPING = {
 }
 _RAW_TO_EMAIL_MAPPING = {raw: email for email, raw in _EMAIL_TO_RAW_MAPPING.items()}
 
-_JSON_TO_RAW_MAPPING = {email.replace('-', '_'): raw for email, raw in _EMAIL_TO_RAW_MAPPING.items()}
+_JSON_TO_RAW_MAPPING = {
+    email.replace("-", "_"): raw for email, raw in _EMAIL_TO_RAW_MAPPING.items()
+}
 _RAW_TO_JSON_MAPPING = {raw: json for json, raw in _JSON_TO_RAW_MAPPING.items()}
+
 
 # This class is for writing RFC822 messages
 class RFC822Policy(email.policy.EmailPolicy):
@@ -540,22 +543,23 @@ def parse_json(data: bytes | str) -> tuple[RawMetadata, dict[str, list[str]]]:
     parsed = json.loads(data)
 
     # The JSON format metadata is pretty muchidentical to the RawMetadata
-    # format. We just need to verify that the 
+    # format. We just need to verify that the
     for key, value in parsed.items():
         raw_name = _JSON_TO_RAW_MAPPING.get(key)
         if raw_name is None:
             unparsed[key] = value
             continue
-        if raw_name in _STRING_FIELDS and isinstance(value, str):
-            raw[raw_name] = value
-        elif raw_name in _LIST_FIELDS and isinstance(value, list):
-            raw[raw_name] = value
-        elif raw_name in _DICT_FIELDS and isinstance(value, dict):
+        if (
+            (raw_name in _STRING_FIELDS and isinstance(value, str))
+            or (raw_name in _LIST_FIELDS and isinstance(value, list))
+            or (raw_name in _DICT_FIELDS and isinstance(value, dict))
+        ):
             raw[raw_name] = value
         else:
             unparsed[raw_name] = value
 
     return cast("RawMetadata", raw), unparsed
+
 
 _NOT_FOUND = object()
 
@@ -907,9 +911,17 @@ class Metadata:
             exceptions: list[Exception] = []
             for unparsed_key in unparsed:
                 if unparsed_key in _JSON_TO_RAW_MAPPING.values():
-                    exceptions.append(InvalidMetadata(unparsed_key, f"{unparsed_key!r} has invalid data"))
+                    exceptions.append(
+                        InvalidMetadata(
+                            unparsed_key, f"{unparsed_key!r} has invalid data"
+                        )
+                    )
                 else:
-                    exceptions.append(InvalidMetadata(unparsed_key, f"unrecognized field: {unparsed_key!r}"))
+                    exceptions.append(
+                        InvalidMetadata(
+                            unparsed_key, f"unrecognized field: {unparsed_key!r}"
+                        )
+                    )
 
             if exceptions:
                 raise ExceptionGroup("unparsed", exceptions)

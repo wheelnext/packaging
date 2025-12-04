@@ -354,7 +354,9 @@ class TestMetadata:
     def test_from_json_invalid_type(self) -> None:
         with pytest.raises(ExceptionGroup) as exc_info:
             # Invalid type for import_name.
-            metadata.Metadata.from_json('{"metadata_version": "2.5", "import_name": "packaging"}', validate=True)
+            metadata.Metadata.from_json(
+                '{"metadata_version": "2.5", "import_name": "packaging"}', validate=True
+            )
 
         assert len(exc_info.value.exceptions) == 1
         assert isinstance(exc_info.value.exceptions[0], metadata.InvalidMetadata)
