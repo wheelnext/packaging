@@ -542,7 +542,7 @@ def parse_json(data: bytes | str) -> tuple[RawMetadata, dict[str, list[str]]]:
 
     parsed = json.loads(data)
 
-    # The JSON format metadata is pretty muchidentical to the RawMetadata
+    # The JSON format metadata is pretty much identical to the RawMetadata
     # format. We just need to verify that keys are expected and the types are correct.
     for key, value in parsed.items():
         raw_name = _JSON_TO_RAW_MAPPING.get(key)
