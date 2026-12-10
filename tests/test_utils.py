@@ -182,6 +182,13 @@ def test_canonicalize_version_no_strip_trailing_zero(version: str) -> None:
             (),
             {Tag("py3", "none", "any")},
         ),
+        (
+            "foo-1.0-100-py3-none-any-bar.whl",
+            "foo",
+            Version("1.0"),
+            (100, ""),
+            {Tag("py3", "none", "any")},
+        ),
     ],
 )
 def test_parse_wheel_filename(
@@ -201,13 +208,11 @@ def test_parse_wheel_filename(
         ("-1.0-py3-none-any.whl"),  # Empty project name
         ("-1.0-200-py3-none-any.whl"),  # Empty project name (with build number)
         ("foobar-1.x-py3-none-any.whl"),  # Invalid version (`1.x`)
-        # Build number doesn't start with a digit (`abc`)
-        ("foo-1.0-abc-py3-none-any.whl"),
-        ("foo-1.0-200-py3-none-any-junk.whl"),  # Too many dashes (`-junk`)
         ("foo-1.0--none-any.whl"),  # Empty interpreter component
         ("foo-1.0-py3-none-.whl"),  # Empty platform component
         ("foo-1.0-py3.-none-any.whl"),  # Empty member in a compressed tag set
         ("playlyfe-0.1.1-2.7.6-none-any.whl"),  # Invalid interpreter components
+        ("foo-1.0-abc-py3-none-any-bar.whl"),  # Invalid build number
     ],
 )
 def test_parse_wheel_invalid_filename(filename: str) -> None:

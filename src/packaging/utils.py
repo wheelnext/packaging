@@ -259,12 +259,12 @@ def parse_wheel_filename(
 
     filename = filename[:-4]
     dashes = filename.count("-")
-    if dashes not in (4, 5):
+    if dashes not in (4, 5, 6):
         raise InvalidWheelFilename(
             f"Invalid wheel filename (wrong number of parts): {filename!r}"
         )
 
-    parts = filename.split("-", dashes - 2)
+    parts = filename.split("-")
     name_part = parts[0]
     # See PEP 427 for the rules on escaping the project name.
     if "__" in name_part or _wheel_name_regex.match(name_part) is None:
@@ -278,17 +278,27 @@ def parse_wheel_filename(
             f"Invalid wheel filename (invalid version): {filename!r}"
         ) from e
 
-    if dashes == 5:
+    build = ()
+    if dashes in (5, 6):
         build_part = parts[2]
-        build_match = _build_tag_regex.match(build_part)
-        if build_match is None:
-            raise InvalidWheelFilename(
-                f"Invalid build number: {build_part} in {filename!r}"
-            )
-        build = cast("BuildTag", (int(build_match.group(1)), build_match.group(2)))
-    else:
-        build = ()
-    tag_str = parts[-1]
+        # If we have 6 dashes, then we have a build number AND a variant label,
+        # otherwise we have only one of them, and we can tell which by checking if what
+        # would be the build tag starts with a digit or not.
+        if dashes == 6 or build_part[0].isdigit():
+            build_match = _build_tag_regex.match(build_part)
+            if build_match is None:
+                raise InvalidWheelFilename(
+                    f"Invalid build number: {build_part} in {filename!r}"
+                )
+            build = cast("BuildTag", (int(build_match.group(1)), build_match.group(2)))
+
+    has_variant = False
+    if dashes == 6 or (dashes == 5 and build == ()):
+        has_variant = True
+
+    tag_start_idx = 2 if build == () else 3
+    tag_end_idx = len(parts) - (0 if not has_variant else 1)
+    tag_str = "-".join(parts[tag_start_idx:tag_end_idx])
     try:
         tags = parse_tag(tag_str, validate_order=validate_order)
     except UnsortedTagsError:
