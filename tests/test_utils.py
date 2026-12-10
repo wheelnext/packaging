@@ -213,6 +213,7 @@ def test_parse_wheel_filename(
         ("foo-1.0-py3.-none-any.whl"),  # Empty member in a compressed tag set
         ("playlyfe-0.1.1-2.7.6-none-any.whl"),  # Invalid interpreter components
         ("foo-1.0-abc-py3-none-any-bar.whl"),  # Invalid build number
+        ("foo-1.0-py3-none-any-BAR.whl"),  # Invalid variant label
     ],
 )
 def test_parse_wheel_invalid_filename(filename: str) -> None:

@@ -77,6 +77,8 @@ _build_tag_regex = re.compile(r"(\d+)(.*)", re.ASCII)
 # PEP 427: Valid characters for an escaped project name in a wheel filename.
 # Requires at least one character so an empty project name is rejected.
 _wheel_name_regex = re.compile(r"^[\w._]+\Z", re.UNICODE)
+# PEP 825: Valid characters for a variant label.
+_variant_label_regex = re.compile(r"[0-9a-z_.]+", flags=re.ASCII)
 
 
 def canonicalize_name(name: str, *, validate: bool = False) -> NormalizedName:
@@ -292,12 +294,16 @@ def parse_wheel_filename(
                 )
             build = cast("BuildTag", (int(build_match.group(1)), build_match.group(2)))
 
-    has_variant = False
+    variant = None
     if dashes == 6 or (dashes == 5 and build == ()):
-        has_variant = True
+        variant = parts[-1]
+        if not _variant_label_regex.fullmatch(variant):
+            raise InvalidWheelFilename(
+                f"Invalid variant label: {variant} in {filename!r}"
+            )
 
     tag_start_idx = 2 if build == () else 3
-    tag_end_idx = len(parts) - (0 if not has_variant else 1)
+    tag_end_idx = len(parts) - (0 if variant is None else 1)
     tag_str = "-".join(parts[tag_start_idx:tag_end_idx])
     try:
         tags = parse_tag(tag_str, validate_order=validate_order)
